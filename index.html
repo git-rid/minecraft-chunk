@@ -256,7 +256,7 @@ html.m #tw{left:12px;right:12px;width:auto;bottom:60px}
     <div class="col" id="col">
       <img class="bg" data-bg="surface" data-f="surface.webp" alt="">
       <img class="bg" data-bg="full" data-f="chunk_full.webp" alt="">
-      <img class="main" data-f="main.webp" width="1532" height="7541" alt="X-ray view of the chunk">
+      <img class="main" data-f="main.webp" width="1424" height="7400" alt="X-ray view of the chunk">
       <div class="axis" id="axis"></div>
     </div>
   </div>
@@ -299,7 +299,6 @@ html.m #tw{left:12px;right:12px;width:auto;bottom:60px}
   <label>Swatch radius<input type="range" data-k="swR" min="0" max="5" step="1"><output></output></label>
   <label>Swatch outline<input type="range" data-k="swO" min="0" max="2" step="1"><output></output></label>
   <h4>Scroll length (vh)</h4>
-  <label class="sel">Drops<select data-k="drops"><option value="off">Off</option><option value="quarter">On</option></select></label>
   <label class="sel">Part 1<select data-k="p1auto"><option value="scroll">Scroll</option><option value="auto">Autoplay on load</option></select></label>
   <label>Autoplay s<input type="range" data-k="p1dur" min="1.5" max="8" step="0.5"><output></output></label>
   <label>Title hold<input type="range" data-k="p1pre" min="10" max="120" step="5"><output></output></label>
@@ -312,9 +311,6 @@ html.m #tw{left:12px;right:12px;width:auto;bottom:60px}
   <h4>Sequence frame</h4>
   <label class="sel">Layout<select data-k="layout"><option value="auto">Auto</option><option value="desktop">Desktop</option><option value="mobile">Mobile</option></select></label>
   <label class="sel">Image size<select data-k="imgset"><option value="auto">Auto</option><option value="full">Full</option><option value="small">Small (mobile)</option></select></label>
-  <label class="sel">Part 1 fit<select data-k="fit"><option value="flush">Full height (flush)</option><option value="fade">Fit + fade edges</option><option value="contain">Fit (hard edges)</option></select></label>
-  <label>Part 1 size %<input type="range" data-k="scale" min="60" max="130" step="5"><output></output></label>
-  <label>Fade %<input type="range" data-k="fade" min="0" max="30" step="1"><output></output></label>
   <label>Part 2 size %<input type="range" data-k="s2" min="50" max="100" step="5"><output></output></label>
   <label>Part 2 gap px<input type="range" data-k="s2gap" min="0" max="200" step="10"><output></output></label>
   <h4>X-ray</h4>
@@ -332,7 +328,7 @@ html.m #tw{left:12px;right:12px;width:auto;bottom:60px}
 </div>
 
 <script src="idmap.js"></script>
-<script src="yaxis.js"></script>
+<script src="seq.js"></script>
 <script src="invtex.js"></script>
 <script>
 /* ================= Tweaks ================= */
@@ -394,28 +390,35 @@ function applyTweaks(){
 }
 
 /* ================= Sequence ================= */
-// 240 Frames in 24 Sprite-Sheets à 10 Frames, 20 px Abstand (verhindert Farbstreifen am Rand)
-// Bildsatz: auf Handys (oder bei „Datensparen“) halbe Auflösung – ca. 8,5 statt 16 MB
-// Teil 2 linear (seit 25.11.): ganze Lagen auf einmal, 1 Frame pro Lage, Kamera folgt der Oberkante. Frames und Stopps in yaxis.js
-const YA=YAXIS;
+// Bilder aus web_build.py (seq.js, seit 01.12.): Teil 1 als Einzelbilder (Desktop: Kamera mit Zoom, mobil: eigene Kamerafahrt ohne Zoom),
+// Teil 2 als Fenster um die Oberkante (pro Frame zugeschnitten) + eine statische Säule darunter (xray/chunk_full = Chunk am Ende von Teil 1).
+// Alle Maße in Basis-px = volle Desktop-Auflösung (1424 px breit, 50 px pro Lage); Maßstab eines Bildes = Breite / 1424.
+const SQ=SEQ, P2=SQ.p2, BW=SQ.basis_w, LV=SQ.level_px, CX=SQ.chunk_x, CWB=SQ.chunk_w, P1N=SQ.p1.last, P2A=P2.start;
 const SMALL=S.imgset==='small'||(S.imgset==='auto'&&(Math.min(screen.width,screen.height)<600||(navigator.connection&&navigator.connection.saveData)));
-const FW=SMALL?640:960, FH=SMALL?360:540, STRIDE=SMALL?380:560, SHEETS=SMALL?'sheets_m':'sheets', XDIR=SMALL?'xray_m':'xray';
-const N=YA.oldEnd, PER=10, NS=Math.ceil(N/PER), sheets=[]; let loaded=0;
-// Frame f (Blender-Timeline) → Bild in den Sprite-Sheets: Pausen und Vorlauf sind Standbilder vorhandener Frames (YAXIS.fmap)
-const FM=f=>f<=YA.start?f:YA.fmap[Math.min(f,YA.end)-YA.start];
+const XDIR=SMALL?'xray_m':'xray', P2SET=SMALL?'m2':'d2', COLSRC=`${XDIR}/chunk_full.webp`;
+const pad4=f=>String(f).padStart(4,'0');
+const p1src=(m,f)=>`seq/${m?'m1':'d1'}/${pad4(f)}.webp`;
+const p2src=f=>{const c=P2.crop[f-P2A];return c?`seq/${P2SET}/${pad4(c[2])}.webp`:null;};
+// Bild-Cache + Ladeschlange (max. 6 gleichzeitig): Teil 1 zuerst, dann Säule und Teil 2 in Reihenfolge
+const IMC={}, LQ=[]; let LBUSY=0;
+function pump(){while(LBUSY<6&&LQ.length){const [im,src]=LQ.shift();LBUSY++;im.src=src;}}
+function want(src){if(!src||IMC[src])return; const im=new Image(); im.decoding='async'; IMC[src]=im;
+  const done=()=>{LBUSY--;pump();}; im.onload=()=>{im.ok=true;done();loadInfo();draw();apTry();}; im.onerror=done; LQ.push([im,src]); pump();}
+function queueAll(){const m=isM(); for(let f=1;f<=P1N;f++)want(p1src(m,f)); want(COLSRC); for(let f=P2A;f<=P2.end;f++)want(p2src(f));}
+const p1ok=m=>{for(let f=1;f<=P1N;f++){const im=IMC[p1src(m,f)];if(!im||!im.ok)return false;}return true;};
 const loader=document.getElementById('loader');
-for(let s=0;s<NS;s++){const im=new Image();im.onload=()=>{im.ok=true;loaded++;loader.textContent=loaded<NS?`Loading ${loaded}/${NS}`:'';draw();apTry();};im.src=`${SHEETS}/s${String(s).padStart(2,'0')}.webp`;sheets[s]=im;}
+function loadInfo(){const m=isM();let n=0;for(let f=1;f<=P1N;f++){const im=IMC[p1src(m,f)];if(im&&im.ok)n++;}loader.textContent=n<P1N?`Loading ${Math.round(n/P1N*100)} %`:'';}
 document.querySelectorAll('img[data-f]').forEach(im=>im.src=`${XDIR}/${im.dataset.f}`);
-const frameOk=i=>sheets[Math.floor((FM(i)-1)/PER)].ok;
+queueAll();
+// geladenes Bild für Frame f (sonst das nächste geladene davor/danach → kein Flackern beim schnellen Scrollen)
+function p1img(m,f){for(let g=f;g>=1;g--){const im=IMC[p1src(m,g)];if(im&&im.ok)return im;}return null;}
+function p2frame(f){for(let d=0;d<=P2.end-P2A;d++)for(const g of d?[f-d,f+d]:[f]){if(g<P2A||g>P2.end)continue;const src=p2src(g);if(!src)return {g,im:null};const im=IMC[src];if(im&&im.ok)return {g,im};}return null;}
 
 let SEGS=[], TOTAL=0, HOLDS=[];
-// Overlay mit fliegenden Blöcken + Truhe (Frames 71–Ende, Blender-Timeline), transparent über der Sequenz; Tweak „Drops“
-const DROPS=S.drops==='off'?null:'drops'+(SMALL?'_m':''), DR=[71,YA.end], dsheets=[];
-if(DROPS)for(let s=Math.floor((DR[0]-1)/PER);s<=Math.floor((DR[1]-1)/PER);s++){const im=new Image();im.onload=()=>{im.ok=true;draw();};im.src=`${DROPS}/s${String(s).padStart(2,'0')}.webp`;dsheets[s]=im;}
-// Test: Teil 1 als Autoplay (Tweak „Part 1“). Startet, sobald Frames 1–70 geladen sind und die Seite oben steht; Scrollen überspringt; reduzierte Bewegung → Endbild
+// Teil 1 als Autoplay (Tweak „Part 1“). Startet, sobald alle Bilder von Teil 1 geladen sind und die Seite oben steht; Scrollen überspringt; reduzierte Bewegung → Endbild
 const AUTO=S.p1auto==='auto', AP={state:AUTO?'wait':'off',f:1,t0:0,tDone:-1e9}, INTRO_MS=700; // nach dem Autoplay: Intro-Text + Bildwechsel zeitgesteuert (INTRO_MS)
 function apTry(){
-  if(AP.state!=='wait')return; for(let s=0;s<7;s++)if(!sheets[s]||!sheets[s].ok)return;
+  if(AP.state!=='wait'||!p1ok(isM()))return;
   if(scrollY>10||matchMedia('(prefers-reduced-motion: reduce)').matches){AP.state='done';AP.f=70;AP.tDone=-1e9;onSeq();return;}
   AP.state='play'; AP.t0=performance.now(); requestAnimationFrame(apTick);
 }
@@ -426,8 +429,8 @@ function apTick(ts){
 }
 const seq=document.getElementById('seq');
 function buildSegs(){
-  // Stopps aus yaxis.js = Haltebilder (Ende der Pause, alle Drops gelandet); Scrolllänge proportional zu den Frames: S.trans pro 32 Frames
-  const st=YA.stops, rm=YA.rem, P=(a,b)=>(b-a)*S.trans/32;
+  // Stopps aus seq.js = Haltebilder (Ende der Pause, alle Drops gelandet); Scrolllänge proportional zu den Frames: S.trans pro 32 Frames
+  const st=P2.stops, rm=P2.rem, P=(a,b)=>(b-a)*S.trans/32;
   SEGS=[
     AUTO?{hold:70,len:0}:{f:[1,70],len:S.build},   // Autoplay: Teil 1 läuft beim Laden ab, danach steht sofort der Intro-Text (ohne Titel)
     {hold:70,len:S.intro,card:'intro'},
@@ -441,7 +444,7 @@ function buildSegs(){
     {f:[st.deepslate,rm.bedrock],len:P(st.deepslate,rm.bedrock)},
     {hold:st.bedrock,auto:[rm.bedrock,st.bedrock],len:S.stop,card:'bedrock'},
     {f:[st.bedrock,rm.end],len:P(st.bedrock,rm.end)},
-    {hold:YA.end,auto:[rm.end,YA.end],len:15},   // Bedrock weg → Truhe schließt und verschwindet von selbst            // leere Bühne, bevor weitergescrollt wird
+    {hold:P2.end,auto:[rm.end,P2.end],len:15},   // Bedrock weg → Truhe schließt und verschwindet von selbst            // leere Bühne, bevor weitergescrollt wird
   ];
   let acc=0; HOLDS=[];
   SEGS.forEach((s,i)=>{s.a=acc;acc+=s.len;s.b=acc;if(s.card)HOLDS.push(s);});
@@ -463,39 +466,24 @@ let cur=1, shift=0, segI=0, rect=null;
 
 const stage=document.querySelector('.stage');
 let SW=innerWidth, SH=innerHeight;
-function resize(){const d=devicePixelRatio||1;SW=stage.clientWidth;SH=stage.clientHeight;cv.width=Math.round(SW*d);cv.height=Math.round(SH*d);draw();layoutXray();}
-// Mobil: Breite/Mitte des sichtbaren Inhalts in Frame 1–70 (Anteil der Framebreite, geglättet) – gleicht das Hereinzoomen der Kamera aus
-const BOXW=[0.079,0.088,0.095,0.100,0.112,0.124,0.128,0.131,0.133,0.135,0.136,0.139,0.141,0.144,0.146,0.149,0.151,0.155,0.164,0.178,0.196,0.220,0.250,0.287,0.327,0.368,0.409,0.450,0.490,0.528,0.562,0.594,0.621,0.644,0.664,0.681,0.694,0.704,0.712,0.719,0.723,0.727,0.729,0.731,0.731,0.732,0.733,0.733,0.733,0.734,0.734,0.734,0.734,0.734,0.734,0.734,0.734,0.734,0.734,0.734,0.734,0.734,0.734,0.734,0.734,0.734,0.734,0.734,0.734,0.734],BOXC=[0.490,0.492,0.493,0.494,0.496,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499,0.499];
-const MG_L=64, MG_R=14; // fester Rand links für den Tiefenmeter
-// Mobil: Bild steht von Anfang an unten, direkt über der Schichtleiste (Unterkante yb); Titel bleibt oben
-const mBottom=H=>H-layersEl.offsetHeight-4;
-// Teil 1 mobil: so groß wie möglich zwischen Titel und Schichtleiste (Breite oder Höhe begrenzt)
-function rectM1(W,H,f){
-  const tb=Math.round(hero.offsetTop+hero.offsetHeight+12), yb=mBottom(H), i=Math.max(0,Math.min(69,f-1));
-  const aw=W-MG_L-MG_R, s=Math.min(aw/(BOXW[i]*960),(yb-tb)/540), w=960*s, h=540*s;
-  return {x:MG_L+aw/2-BOXC[i]*w,y:yb-h,w,h};
-}
-// Teil 2 mobil: Chunk füllt die Breite (linker Rand frei für den Meter), gleiche Unterkante
-// Teil 2: linke/rechte Ecke der aktuellen Oberkante (YAXIS.top) genau in der vertikalen Bildschirmmitte
-function rectM2(W,H){const aw=W-MG_L-MG_R, w=aw/BOXW[69], h=w*9/16; return {x:MG_L-(BOXC[69]-BOXW[69]/2)*w,y:H/2-YA.top*h,w,h};}
-// Bildrechteck in CSS-px. Teil 1: zentriert nach Fit-Modus. Teil 2: kleiner, rechts neben dem Text, unten bündig.
-function rect1(W,H){
-  let s=S.fit==='flush'?H/540:Math.min(W/960,H/540); s*=S.scale/100;
-  const w=960*s,h=540*s; return {x:(W-w)/2,y:S.fit==='flush'?H-h:(H-h)/2,w,h};
-}
-// Desktop Teil 2 (und Xray): Chunkbreite aus „Part 2 size“ (Anteil der Höhe); wenn Platz, horizontal zentriert, sonst rechts neben Text + Y-Achse
+function resize(){const d=devicePixelRatio||1;SW=stage.clientWidth;SH=stage.clientHeight;cv.width=Math.round(SW*d);cv.height=Math.round(SH*d);queueAll();loadInfo();draw();layoutXray();}
+const MG_L=64, MG_R=14; // mobil: fester Rand links für die Y-Achse
+// Fensterzeile (Teil 2), die auf Bildschirmmitte liegt: Seitenecken der Oberkante, solange die Kamera ihr folgt (2,5 Lagen über dem Rig-Punkt)
+const A2=P2.rig_row-P2.follow*LV;
+// Teil 1 → 2: Seitenecken von Y 64 (z 128) liegen in Teil 2 um OFF12 Basis-px tiefer (Kamera wartet anfangs 2 Lagen) → Bild rückt beim Intro so weit nach unten
+const OFF12=P2.rig_row+(P2.z[0]-128)*LV-A2;
+// Desktop: Chunkbreite aus „Part 2 size“ (Anteil der Höhe); Teil 2/Xray: wenn Platz, horizontal zentriert, sonst rechts neben Text + Y-Achse. Teil 1: zentriert (X1)
 function geomD(W,H){
-  const BW=BOXW[69]; let cw=BW*H*S.s2/100*16/9; const textR=W*.06+Math.min(380,W*.30), minX=textR+S.s2gap+110; // 110 px: Y-Achse (94 px + 16 px Abstand)
-  const X=Math.max(minX,(W-cw)/2); if(X+cw>W-24)cw=Math.max(200,W-24-X); return {X,cw};
+  let cw=1.30489*H*S.s2/100; const textR=W*.06+Math.min(380,W*.30), minX=textR+S.s2gap+110; // 110 px: Y-Achse (94 px + 16 px Abstand)
+  const X=Math.max(minX,(W-cw)/2); if(X+cw>W-24)cw=Math.max(200,W-24-X); return {X,cw,X1:(W-cw)/2};
 }
-function rect2(W,H){
-  const g=geomD(W,H), w=g.cw/BOXW[69], h=w*9/16;
-  return {x:g.X-YA.x*w,y:H/2-YA.top*h,w,h};
-}
+// Mobil: Chunk füllt die Breite (links Platz für die Achse), in Teil 1 und 2 gleich
+function geomM(W,H){const cw=W-MG_L-MG_R; return {X:MG_L,cw,X1:MG_L};}
+const geom=()=>isM()?geomM(SW,SH):geomD(SW,SH);
 // Linke Chunk-Ecke (x) und Chunkbreite in CSS-px wie in Teil 2 – Xray übernimmt das
-function chunkBox(){const r=isM()?rectM2(SW,SH):rect2(SW,SH);return {X:r.x+YA.x*r.w,cw:BOXW[69]*r.w};}
-// Xray-Bild (1532 px breit, 62,21 px pro Block): Chunk von x 62,15 bis 1469,85 → Anteil links / Breite
-const XL=(766-8*Math.SQRT2*62.21)/1532, XW=16*Math.SQRT2*62.21/1532;
+function chunkBox(){const g=geom();return {X:g.X,cw:g.cw};}
+// Xray-Bild (gleicher Maßstab wie Teil 1/2): Chunk von x chunk_x bis chunk_x + chunk_w (Basis-px) → Anteil links / Breite
+const XL=CX/BW, XW=CWB/BW;
 function layoutXray(){
   const col=document.getElementById('col'), ax=document.getElementById('axis'), grid=document.querySelector('.xgrid'); if(!col)return;
   const b=chunkBox(), cw=b.cw/XW, left=b.X-XL*cw;
@@ -508,45 +496,52 @@ function layoutXray(){
   ax.style.left=(XL*cw-16-ax.offsetWidth)+'px'; // rechte Kante 16 px links der Chunk-Ecke wie in Teil 2
 }
 function draw(){
-  if(!sheets.length)return;
-  let f=cur; while(f>1&&!frameOk(f))f--; if(!frameOk(f))return;
-  const g=FM(f), im=sheets[Math.floor((g-1)/PER)], sy=((g-1)%PER)*STRIDE, dy=((f-1)%PER)*STRIDE;
+  if(!cv)return;
   const d=devicePixelRatio||1, W=SW, H=SH, m=isM(); ctx.clearRect(0,0,cv.width,cv.height);
-  const a=m?rectM1(W,H,Math.min(cur,70)):rect1(W,H), k=ease(shift), b=k>0?(m?rectM2(W,H):rect2(W,H)):a; // mobil wie Desktop: Übergang während des Intro-Texts
-  const r={x:a.x+(b.x-a.x)*k,y:a.y+(b.y-a.y)*k,w:a.w+(b.w-a.w)*k,h:a.h+(b.h-a.h)*k};
-  const x=r.x*d,y=r.y*d,w=r.w*d,h=r.h*d;
-  ctx.imageSmoothingQuality='high'; ctx.drawImage(im,0,sy,FW,FH,x,y,w,h);
-  if(DROPS&&f>=DR[0]&&f<=DR[1]){const di=dsheets[Math.floor((f-1)/PER)];if(di&&di.ok)ctx.drawImage(di,0,dy,FW,FH,x,y,w,h);}
-  if(S.fit==='fade'&&S.fade>0&&!m){ // Bildkanten ausblenden (unten nur, wenn die Kante sichtbar ist)
-    const fh=h*S.fade/100; ctx.globalCompositeOperation='destination-out';
-    let g=ctx.createLinearGradient(0,y,0,y+fh);g.addColorStop(0,'#000');g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.fillRect(x,y-1,w,fh+1);
-    if(y+h<cv.height-2){g=ctx.createLinearGradient(0,y+h-fh,0,y+h);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'#000');ctx.fillStyle=g;ctx.fillRect(x,y+h-fh,w,fh+1);}
-    ctx.globalCompositeOperation='source-over';
+  const g=m?geomM(W,H):geomD(W,H), s=g.cw/CWB, k=ease(shift); ctx.imageSmoothingQuality='high';
+  if(cur<P2A){ // Teil 1: Seitenecken von Y 64 auf Bildschirmmitte; beim Intro rückt das Bild in die Lage von Teil 2 (gleicher Bildinhalt wie Frame 71)
+    const P=m?SQ.p1.m:SQ.p1.d, im=p1img(m,Math.min(cur,P1N)); if(!im)return;
+    const x=g.X1+(g.X-g.X1)*k-CX*s, y=H/2+k*OFF12*s-P.corner_row*s, ih=P.h*s, C=SQ.column, col=IMC[COLSRC];
+    if(cur>=P1N&&col&&col.ok){ // Chunk fertig, Kamera steht: statische Säule unter dem Bild (identischer Inhalt) → keine Unterkante in niedrigen Fenstern
+      const cs=col.naturalWidth/BW, colOff=P.corner_row-(C.rig_row+(C.rig_z-128)*LV);   // Teil-1-Zeile von Säulenzeile 0 (Seitenecken von Y 64)
+      const q0=Math.max(0,P.h-8-colOff), dy=y+(q0+colOff)*s, q1=Math.min(C.h,q0+(H-dy)/s+2);
+      if(q1>q0&&dy<H)ctx.drawImage(col,0,q0*cs,col.naturalWidth,(q1-q0)*cs,x*d,dy*d,BW*s*d,(q1-q0)*s*d);
+    }
+    ctx.drawImage(im,x*d,y*d,BW*s*d,ih*d);
+    if(cur<P1N&&y+ih<H){ // während des Aufbaus: Unterkante weich ausblenden, falls sie im Bild liegt
+      const fh=Math.min(80,ih*.06)*d, yb=(y+ih)*d; ctx.globalCompositeOperation='destination-out';
+      const gr=ctx.createLinearGradient(0,yb-fh,0,yb); gr.addColorStop(0,'rgba(0,0,0,0)'); gr.addColorStop(1,'#000'); ctx.fillStyle=gr; ctx.fillRect(x*d-1,yb-fh,BW*s*d+2,fh+1);
+      ctx.globalCompositeOperation='source-over';}
+    if(y>0){ // Bild endet unter dem oberen Rand (schmales Fenster, Chunk < 0,7 × Höhe): Oberkante weich ausblenden, damit fallende Blöcke nicht an einer Kante auftauchen
+      const fh=Math.min(80,P.h*s*.06)*d; ctx.globalCompositeOperation='destination-out';
+      const gr=ctx.createLinearGradient(0,y*d,0,y*d+fh); gr.addColorStop(0,'#000'); gr.addColorStop(1,'rgba(0,0,0,0)'); ctx.fillStyle=gr; ctx.fillRect(x*d-1,y*d-1,BW*s*d+2,fh+1);
+      ctx.globalCompositeOperation='source-over';}
+  } else { // Teil 2: statische Säule unter dem Fenster, darüber das Fenster des Frames
+    const r=p2frame(cur); if(!r)return; const i=r.g-P2A, c=P2.crop[i], top=H/2-A2*s, x=g.X-CX*s, C=SQ.column, col=IMC[COLSRC];
+    if(col&&col.ok){
+      const cs=col.naturalWidth/BW, colOff=P2.rig_row-C.rig_row+(P2.z[i]-C.rig_z)*LV;   // Fensterzeile von Säulenzeile 0
+      const q0=Math.max(0,(c?c[1]:P2.h)-8-colOff), dy=top+(q0+colOff)*s, q1=Math.min(C.h,q0+(H-dy)/s+2); // 8 px Überlappung (unter dem Fenster identisch) → keine Haarlinie
+      if(q1>q0&&dy<H)ctx.drawImage(col,0,q0*cs,col.naturalWidth,(q1-q0)*cs,x*d,dy*d,BW*s*d,(q1-q0)*s*d);
+    }
+    if(c&&r.im)ctx.drawImage(r.im,x*d,(top+c[0]*s)*d,BW*s*d,(c[1]-c[0])*s*d);
   }
-  // Teil 2: Unterkante des Render-Ausschnitts weich ausblenden (der Chunk geht unten aus dem Bild; bis zum Neu-Render mit höherem Ausschnitt)
-  // nur solange die Unterkante des Chunks (vordere Ecke bei Y -64 = y0 + 0,376) unter dem Bildrand liegt – am Ende (Bedrock) ist der Chunk ganz zu sehen
-  const iY=Math.max(0,Math.min(YA.y0.length-1,cur-YA.start)), fb=cur<YA.start?9:YA.y0[iY]+(YA.top-YA.back), fo=k*clamp((fb-.97)/.08);
-  if(fo>0){const fh=h*.22, yb=y+h; ctx.globalCompositeOperation='destination-out';
-    const g=ctx.createLinearGradient(0,yb-fh,0,yb);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,'+fo+')');ctx.fillStyle=g;ctx.fillRect(x-1,yb-fh,w+2,fh+1);
-    ctx.globalCompositeOperation='source-over';}
-  rect=r; placeMeter(); placeCards();
+  placeMeter(); placeCards();
 }
-// Mobil: Textkarten und Titel direkt unter dem Bild
+// Mobil: Textkarten über dem Bild
 function placeCards(){
-  // mobil: Karte endet über der höchsten Stelle des Chunks (hintere Ecke; zu Beginn von Teil 2 liegt die Oberkante bis zu 5 Lagen höher)
-  // Intro: Frame 70 ist oben transparent (Baumspitze erst bei 5,2 % der Bildhöhe) → Karte darf bis dorthin herunterreichen
-  const m=isM(), r2=m?rectM2(SW,SH):null, bb=f=>Math.round(SH-(r2.y+f*r2.h)+12)+'px';
-  for(const c in cards){cards[c].style.top=m?'auto':'';cards[c].style.bottom=m?bb(c==='intro'?.052:YA.back-5*YA.k):'';}
+  // Karte endet 12 px über der höchsten Stelle: Intro = Baumspitze im letzten Bild von Teil 1; Teil 2 = hintere Ecke der Oberkante (400 Basis-px über den Seitenecken) + 5 Lagen Reserve
+  const m=isM(), s=m?geomM(SW,SH).cw/CWB:0, bb=row=>Math.round(SH/2+row*s+12)+'px'; // row = Basis-px über der Bildschirmmitte
+  for(const c in cards){cards[c].style.top=m?'auto':'';cards[c].style.bottom=m?bb(c==='intro'?SQ.p1.m.corner_row-(SQ.p1.m.content_top??0):400+5*LV):'';}
   // Schichtliste am Desktop vertikal zentriert (wie der Text links), auf ganze Pixel gerundet
   layersEl.style.transform=m?'':`translateY(${-Math.round(layersEl.offsetHeight/2)}px)`;
 }
-// Y-Achse: rechte Kante 16 px links der linken Chunk-Ecke; Höhe Y liegt im Bild bei y0[f] - (Y+64)*k
+// Y-Achse: rechte Kante 16 px links der linken Chunk-Ecke; Seitenecken-Linie der Höhe Y liegt im Fenster bei rig_row + (z_Kamera − (Y+64))·50
 function placeMeter(){
-  const A=YA, i=cur-A.start, on=segI>=2&&segI<SEGS.length-1&&i>=0&&i<A.y0.length&&rect;
-  yax.style.opacity=on?1:0; if(!on)return;
-  const d=devicePixelRatio||1, snap=v=>Math.round(v*d)/d, h=YR*A.k*rect.h;
-  yax.style.height=snap(h)+'px';
-  yax.style.transform=`translate(${snap(rect.x+A.x*rect.w-16-yax.offsetWidth)}px,${snap(rect.y+(A.y0[i]-(YT+64)*A.k)*rect.h)}px)`;
+  const on=segI>=2&&segI<SEGS.length-1&&cur>=P2A-1; yax.style.opacity=on?1:0; if(!on)return;
+  const g=geom(), s=g.cw/CWB, i=Math.max(0,Math.min(P2.z.length-1,cur-P2A)), top=SH/2-A2*s;
+  const d=devicePixelRatio||1, snap=v=>Math.round(v*d)/d;
+  yax.style.height=snap(YR*LV*s)+'px';
+  yax.style.transform=`translate(${snap(g.X-16-yax.offsetWidth)}px,${snap(top+(P2.rig_row+(P2.z[i]-(YT+64))*LV)*s)}px)`;
 }
 const ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
 const clamp=v=>Math.max(0,Math.min(1,v));
@@ -588,13 +583,13 @@ function onSeq(){
     :isM()?1-k:Math.max(0,1-u/(S.build*.25)); // mobil: Titel bleibt bis zum Intro-Text stehen
   hint.style.opacity=AUTO?(introK<1?0:Math.max(0,1-u/12)):Math.max(0,1-u/12);
   layersEl.style.opacity=si>=2&&si<SEGS.length-1?1:0;
-  const Lr=f<103?0:f<137?1:f<171?2:f<205?3:4; layerLis.forEach((li,i)=>li.classList.toggle('on',i===Lr));
+  const st=P2.stops, Lr=f<st.dirt?0:f<st.stone?1:f<st.deepslate?2:f<st.bedrock?3:4; layerLis.forEach((li,i)=>li.classList.toggle('on',i===Lr));
   if(f!==cur||k!==shift||si!==segI){cur=f;shift=k;segI=si;draw();}
 }
 
 /* ================= X-ray ================= */
-const IMG_W=1532, IMG_H=7541;
-const rowOfY=y=>7072.4-50.796*(y+64);
+const IMG_W=BW, IMG_H=SQ.xray.h;
+const rowOfY=y=>SQ.xray.rig_row+(SQ.xray.rig_z-(y+64))*LV; // Seitenecken-Linie der Unterkante von Lage Y
 // Allgemeine Worldgen-Daten (Java Edition, Vanilla). t = Dreieck (Spitze in der Mitte), u = gleichverteilt; w = Adern/Chunk × Adergröße
 const G={
   2:{n:'Bedrock',k:'base',col:'#3a3a3a',range:'-64 to -60',peak:'Y -64',gen:[['b']],
@@ -642,6 +637,8 @@ const col=document.getElementById('col'), mainImg=col.querySelector('.main'), bg
 const layerImg={};
 const stem={2:'g02_bedrock',10:'g10_granite',11:'g11_diorite',12:'g12_andesite',13:'g13_tuff',14:'g14_gravel',15:'g15_dirt',20:'g20_coal',21:'g21_copper',22:'g22_iron',23:'g23_lapis',24:'g24_gold',25:'g25_redstone',26:'g26_diamond'};
 for(const id in G){const im=document.createElement('img');im.className='grp';im.src=`${XDIR}/${stem[id]}.webp`;im.alt='';col.insertBefore(im,col.querySelector('.axis'));layerImg[id]=im;}
+// Ores/Rocks als eigene Renders (alle Gruppen gleichzeitig → Verdeckung stimmt)
+for(const [k,n] of [['ore','ores'],['rock','rocks']]){const im=document.createElement('img');im.className='grp';im.src=`${XDIR}/${n}.webp`;im.alt='';col.insertBefore(im,col.querySelector('.axis'));layerImg[k]=im;}
 
 // id-Map dekodieren (RLE, halbe Auflösung)
 const M=IDMAP, grid=new Uint8Array(M.w*M.h);
@@ -663,7 +660,7 @@ Object.entries(G).forEach(([id,g])=>chip(id,g.n,g.col));
 })();
 const idsFor=k=>k==='all'?[]:(k==='ore'||k==='rock')?Object.keys(G).filter(i=>G[i].k===k):[k];
 function renderX(){
-  const ids=hover?[String(hover)]:idsFor(filter), f=ids.length>0?S.rest/100:1;
+  const ids=hover?[String(hover)]:(filter==='ore'||filter==='rock')?[filter]:idsFor(filter), f=ids.length>0?S.rest/100:1;
   mainImg.style.opacity=f; // Rest wird transparenter, gewählte Gruppe liegt voll deckend darüber
   bgImgs.forEach(im=>{const on=im.dataset.bg===S.xbg;im.style.opacity=on?S.xbgOp/100*f:0;});
   for(const id in layerImg)layerImg[id].classList.toggle('on',ids.includes(id));
