@@ -62,14 +62,16 @@ p{font-size:17px;line-height:1.55;color:var(--muted)}
 .chip:hover{border-color:var(--muted)}
 .chip.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 .chipsep{width:100%;height:0}
-.info{border:0px solid var(--line);padding:18px;background:var(--panel);display:grid;grid-template-columns:1fr 92px;gap:16px;min-height:300px}
+.info{border:0px solid var(--line);padding:18px;background:var(--panel);display:grid;grid-template-columns:150px 1fr;gap:16px 22px;min-height:300px}
+.info .spk{position:relative;min-height:264px} /* Graph links, füllt die Kartenhöhe; SVG wird in gemessener Größe erzeugt */
+.info .spk svg{position:absolute;left:0;top:0}
+.info .itx{min-width:0}
 .info h3{font-size:26px;font-weight:700;letter-spacing:-.02em;margin:6px 0 14px}
 .info dl{font-family:var(--label);font-size:calc(15px*var(--label-size))}
 .info dt{color:var(--muted);font-size:.8em;margin-top:10px}
 .info dd{margin-top:2px}
-.info .desc{grid-column:1/-1;font-size:14px;color:var(--muted);line-height:1.5}
-.info .src{grid-column:1/-1;font-family:var(--sans);font-size:11px;color:var(--muted);opacity:.7}
-.spark{width:92px;height:260px;overflow:visible}
+.info .desc{margin-top:14px;font-size:14px;color:var(--muted);line-height:1.5}
+.spark{overflow:visible}
 .spark text{font-family:var(--label);font-size:10px;fill:var(--muted)}
 
 .col{position:relative;width:min(560px,40vw);margin-left:130px}
@@ -95,6 +97,7 @@ html.editing [data-t]{outline:1px dashed var(--muted);outline-offset:3px;cursor:
 html.mcfont .kicker,html.mcfont .hint,html.mcfont .layers,html.mcfont .chip,html.mcfont .info dl,html.mcfont .info dt,html.mcfont .axis .t,html.mcfont .band span,html.mcfont .tip,html.mcfont .loader{font-size:var(--mc-s,16px);letter-spacing:0;-webkit-font-smoothing:none;text-rendering:optimizeSpeed}
 html.mcfont .info dt{margin-top:12px}
 html.mcfont .spark text{font-family:var(--sans);font-size:10px}
+.spark text.sea{paint-order:stroke;stroke:var(--panel);stroke-width:3px}
 .kicker:empty{display:none}
 html.editing .kicker:empty{display:block;min-height:1em;min-width:4em}
 .placeholder{border:1px dashed var(--line);margin:0 8vw 20vh;min-height:60vh;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;text-align:center}
@@ -165,7 +168,10 @@ html.m #chipPanel{order:-1}
 html.m #chipPanel{position:sticky;top:0;z-index:30;background:var(--bg);margin:0 -12px 12px;padding:10px 12px}
 html.m .chips{min-width:0;width:100%;flex-wrap:nowrap;overflow-x:auto;max-width:none;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x;cursor:grab;overscroll-behavior-x:contain}
 html.m .chips::-webkit-scrollbar{display:none}
-html.m .chip{flex:none;white-space:nowrap}
+html.m .chip{flex:none;white-space:nowrap;padding:10px 13px;min-height:40px;font-size:15px}
+html.m.mcfont .chip,html.m.mcfont .info .kicker,html.m.mcfont .info dl,html.m.mcfont .info dt{font-size:var(--mc-m,18px)} /* mobil: Filter und Karten-Labels größer (≈ 18 px, ganze Font-Pixel) */
+html.m .info .kicker{font-size:15px}
+html.m .info dl{font-size:16px}
 html.m .chipsep{display:none}
 html.m .col{width:calc(100vw - 24px - 60px);margin-left:60px}
 html.m .axis{left:-58px;width:54px}
@@ -176,9 +182,10 @@ html.m .band span{display:none}
 html.m .tip{display:none}
 html.m #infoPanel{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:40;transform:translateY(105%);transition:transform .35s ease}
 html.m #infoPanel.show{transform:none}
-html.m .info{min-height:0;max-height:46vh;overflow:auto;padding:16px 20px 20px;box-shadow:0 -10px 30px rgba(0,0,0,.12);grid-template-columns:1fr 70px}
+html.m .info{min-height:0;height:35vh;padding:16px 20px 20px;box-shadow:0 -10px 30px rgba(0,0,0,.12);grid-template-columns:30% 1fr;gap:0 16px}
+html.m .info .spk{min-height:0}
+html.m .info .itx{overflow:auto}
 html.m .info h3{font-size:22px;margin:4px 0 8px}
-html.m .spark{width:70px;height:150px}
 html.m .placeholder{margin:0 20px 12vh;min-height:40vh}
 html.m #chest{padding:2vh 12px 12vh}
 html.m .card{padding:6px 20px 10px;left:0;right:0}
@@ -334,10 +341,13 @@ html.m #tw{left:12px;right:12px;width:auto;bottom:60px}
 /* ================= Tweaks ================= */
 const DEF={theme:'auto',labelFont:'Monocraft',labelSize:0.8,swR:0,swO:0,build:200,intro:80,trans:80,stop:80,outro:30,gap:0,fadeLen:10,fit:'flush',scale:100,fade:10,s2:65,s2gap:40,xbg:'full',xbgOp:40,rest:35,xdur:400,layout:'auto',imgset:'auto',invScale:3,p1auto:'auto',p1dur:3,p1pre:40,drops:'quarter'};
 const VER='v9'; // neue Standardwerte → alte gespeicherte Tweaks verwerfen
-let S={...DEF}; try{const o=JSON.parse(localStorage.getItem('chunkTweaks')||'{}');if(o._v===VER)Object.assign(S,o)}catch(e){}
+// Tweaks-Panel nur mit ?tweaks in der Adresse (sonst ausgeblendet, gespeicherte Tweaks werden dann ignoriert → alle sehen die Standardwerte)
+const TWEAKS=new URLSearchParams(location.search).has('tweaks');
+let S={...DEF}; try{const o=JSON.parse(localStorage.getItem('chunkTweaks')||'{}');if(TWEAKS&&o._v===VER)Object.assign(S,o)}catch(e){}
 const tw=document.getElementById('tw');
+if(!TWEAKS)document.getElementById('twBtn').style.display='none';
 document.getElementById('twBtn').onclick=()=>tw.classList.toggle('open');
-addEventListener('keydown',e=>{if(e.key==='t'&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))tw.classList.toggle('open')});
+addEventListener('keydown',e=>{if(TWEAKS&&e.key==='t'&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))tw.classList.toggle('open')});
 tw.querySelectorAll('[data-k]').forEach(el=>{
   const k=el.dataset.k, out=el.parentElement.querySelector('output');
   el.value=S[k]; if(out)out.textContent=S[k];
@@ -369,6 +379,7 @@ function mcSizes(){
   const m=isM(), d=devicePixelRatio||1, ks=Math.max(1,Math.round((m?1.5:2)*d-.01)), kl=Math.max(2,Math.round((m?2.5:4)*d-.01)), r=document.documentElement; // bei Gleichstand kleiner; mobil kleinere Labels
   r.style.setProperty('--mc-s',(9*ks/d)+'px');
   r.style.setProperty('--mc-l',(9*kl/d)+'px');
+  const km=Math.max(2,Math.round(2*d-.01)); r.style.setProperty('--mc-m',(9*km/d)+'px'); // mittlere Größe (mobil: Filter, Karten-Labels)
   r.style.setProperty('--mc-px',(kl/d)+'px'); // 1 Font-Pixel der großen Zahl
 }
 matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change',()=>{mcSizes();});
@@ -385,7 +396,7 @@ function applyTweaks(){
   r.style.setProperty('--label-size',S.labelSize*(S.labelFont==='Press Start 2P'?.7:S.labelFont==='VT323'?1.3:1));
   r.style.setProperty('--sw-r',S.swR+'px'); r.style.setProperty('--sw-o',S.swO+'px');
   r.style.setProperty('--gap',S.gap+'vh');
-  try{localStorage.setItem('chunkTweaks',JSON.stringify({...S,_v:VER}))}catch(e){}
+  if(TWEAKS)try{localStorage.setItem('chunkTweaks',JSON.stringify({...S,_v:VER}))}catch(e){} // ohne ?tweaks gespeicherte Werte nicht überschreiben
   buildSegs(); draw(); layoutXray(); onScroll(); renderX();
 }
 
@@ -593,18 +604,18 @@ const rowOfY=y=>SQ.xray.rig_row+(SQ.xray.rig_z-(y+64))*LV; // Seitenecken-Linie 
 // Allgemeine Worldgen-Daten (Java Edition, Vanilla). t = Dreieck (Spitze in der Mitte), u = gleichverteilt; w = Adern/Chunk × Adergröße
 const G={
   2:{n:'Bedrock',k:'base',col:'#3a3a3a',range:'-64 to -60',peak:'Y -64',gen:[['b']],
-     d:'The floor of the world. Fills Y −64 completely and thins out in a random pattern up to Y −60. Cannot be broken in Survival.'},
+     d:'Rock bottom of the world. Fills Y −64 completely and thins out in a random pattern up to Y −60. Cannot be broken.'},
   10:{n:'Granite',k:'rock',col:'#9a6b57',range:'0 to 60, 64 to 128',peak:'even',gen:[[0,60,'u',2*64],[64,128,'u',64/6]],
      d:'Large blobs inside stone, twice per chunk between Y 0 and 60, rarely higher up. Also part of large copper veins.'},
   11:{n:'Diorite',k:'rock',col:'#c9c9c9',range:'0 to 60, 64 to 128',peak:'even',gen:[[0,60,'u',2*64],[64,128,'u',64/6]],
      d:'Same pattern as granite: big pale blobs in stone, mostly between Y 0 and 60.'},
   12:{n:'Andesite',k:'rock',col:'#8a8a8a',range:'0 to 60, 64 to 128',peak:'even',gen:[[0,60,'u',2*64],[64,128,'u',64/6]],
-     d:'Grey blobs with the same distribution as granite and diorite. Blobs can reach a little below Y 0.'},
+     d:'Grey blobs with the same distribution as granite and diorite. Deposits can reach a little below Y 0.'},
   13:{n:'Tuff',k:'rock',col:'#6f6f63',range:'-64 to 0',peak:'even',gen:[[-64,0,'u',2*64]],
-     d:'The deep counterpart to granite and co.: blobs below Y 0, inside deepslate. Also accompanies large iron veins.'},
+     d:'Can be found in blobs below Y 0, inside deepslate. Also accompanies large iron veins.'},
   14:{n:'Gravel',k:'rock',col:'#837d7b',range:'-64 to 320',peak:'even',gen:[[-64,320,'u',14*33]],
      d:'Blobs at any height, from the bottom of the world to the surface.'},
-  15:{n:'Dirt (blobs)',k:'rock',col:'#8b5d3b',range:'0 to 160',peak:'even',gen:[[0,160,'u',7*33]],
+  15:{n:'Dirt',k:'rock',col:'#8b5d3b',range:'0 to 160',peak:'even',gen:[[0,160,'u',7*33]],
      d:'Besides the soil layer under the grass, dirt also forms blobs inside stone between Y 0 and 160.'},
   20:{n:'Coal',k:'ore',col:'#3b3b3b',range:'0 to 320',peak:'Y 96',gen:[[0,192,'t',20*17],[136,320,'u',30*17]],
      d:'The most common ore. Densest around Y 96 and spread evenly high up in mountains. Never below Y 0.'},
@@ -615,14 +626,18 @@ const G={
   23:{n:'Lapis',k:'ore',col:'#2f5bb7',range:'-64 to 64',peak:'Y 0',gen:[[-32,32,'t',2*7],[-64,64,'u',4*7]],
      d:'The only ore that peaks right at the stone–deepslate transition. Away from Y 0 it is mostly buried, not exposed to air.'},
   24:{n:'Gold',k:'ore',col:'#e8c13a',range:'-64 to 32',peak:'Y -16',gen:[[-64,32,'t',4*9],[-64,-48,'u',.5*9]],
-     d:'Below Y 32, densest around Y −16. In badlands biomes it also appears high up, between Y 32 and 256 (not shown).'},
+     gen2:[[32,256,'u',50*9]],lab2:'badlands', // Badlands, Eroded und Wooded Badlands: zusätzlich 50 Adern pro Chunk, gleichverteilt Y 32–256
+     d:'Below Y 32, densest around Y −16. In badlands biomes it also appears high up, between Y 32 and 256.'},
   25:{n:'Redstone',k:'ore',col:'#d32f2f',range:'-64 to 15',peak:'Y -59',gen:[[-64,15,'u',4*8],[-96,-32,'t',8*8]],
      d:'Below Y 16 and increasingly common toward the bottom of the world.'},
   26:{n:'Diamond',k:'ore',col:'#3fcfc4',range:'-64 to 16',peak:'Y -59',gen:[[-144,16,'t',7*4],[-144,16,'t',4*8],[-144,16,'t',12/9],[-64,-4,'u',2*8]],
      d:'The deeper, the more common: best just above bedrock. Many diamond veins are not allowed to touch air.'},
+  // Test (noch nicht im Chunk/Render): nur Infotafel über eigenen Filter-Button; Verteilung dezent wie Badlands-Gold
+  27:{n:'Emerald',k:'ore',test:true,col:'#2fbf62',range:'-16 to 320',peak:'Y 232',gen:[],gen2:[[-16,480,'t',100*3]],lab2:'mountains',
+     d:'Not pictured. Only found in mountains and windswept hills biomes. Much more common in great heights.'},
 };
 // Verteilungskurve Y −64…320 aus den Worldgen-Platzierungen
-function curve(gen){const a=new Float32Array(385);
+function rawCurve(gen){const a=new Float32Array(385);
   for(const g of gen){
     if(g[0]==='b'){for(let y=-64;y<=-60;y++)a[y+64]=(-59-y)/5;continue;}
     const [lo,hi,t,w]=g;
@@ -630,13 +645,15 @@ function curve(gen){const a=new Float32Array(385);
       if(t==='u')a[y+64]+=w/(hi-lo+1);
       else{const m=(lo+hi)/2,hw=(hi-lo)/2;a[y+64]+=w*Math.max(0,1-Math.abs(y-m)/hw)/hw;}}
   }
-  const mx=Math.max(...a);return a.map(v=>v/mx);}
-for(const id in G)G[id].curve=curve(G[id].gen);
+  return a;}
+// Kurven normiert; Gold: übrige Biome und Badlands (Standard + Extra) auf gemeinsamer Skala → Mehrmenge in den Badlands sichtbar
+for(const id in G){const g=G[id], a=rawCurve(g.gen), b=g.gen2?rawCurve(g.gen.concat(g.gen2)):null, mx=Math.max(...a,...(b||[]));
+  g.curve=a.map(v=>v/mx); if(b)g.curve2=b.map(v=>v/mx);}
 
 const col=document.getElementById('col'), mainImg=col.querySelector('.main'), bgImgs=[...col.querySelectorAll('img.bg')];
 const layerImg={};
 const stem={2:'g02_bedrock',10:'g10_granite',11:'g11_diorite',12:'g12_andesite',13:'g13_tuff',14:'g14_gravel',15:'g15_dirt',20:'g20_coal',21:'g21_copper',22:'g22_iron',23:'g23_lapis',24:'g24_gold',25:'g25_redstone',26:'g26_diamond'};
-for(const id in G){const im=document.createElement('img');im.className='grp';im.src=`${XDIR}/${stem[id]}.webp`;im.alt='';col.insertBefore(im,col.querySelector('.axis'));layerImg[id]=im;}
+for(const id in G){if(G[id].test)continue;const im=document.createElement('img');im.className='grp';im.src=`${XDIR}/${stem[id]}.webp`;im.alt='';col.insertBefore(im,col.querySelector('.axis'));layerImg[id]=im;}
 // Ores/Rocks als eigene Renders (alle Gruppen gleichzeitig → Verdeckung stimmt)
 for(const [k,n] of [['ore','ores'],['rock','rocks']]){const im=document.createElement('img');im.className='grp';im.src=`${XDIR}/${n}.webp`;im.alt='';col.insertBefore(im,col.querySelector('.axis'));layerImg[k]=im;}
 
@@ -648,7 +665,7 @@ const idAt=(x,y)=>{const gx=Math.floor(x/M.s),gy=Math.floor(y/M.s);if(gx<0||gy<0
 const chips=document.getElementById('chips');
 let filter='all', hover=0;
 function chip(key,label,colr){const b=document.createElement('button');b.className='chip';b.dataset.k=key;b.innerHTML=(colr?`<span class="sw" style="background:${colr}"></span>`:'')+label;b.onclick=()=>setFilter(key,true);chips.appendChild(b);}
-[['all','All'],['ore','Ores'],['rock','Rocks']].forEach(([k,l])=>chip(k,l)); chips.appendChild(Object.assign(document.createElement('span'),{className:'chipsep'}));
+[['all','All'],['rock','Rocks'],['ore','Ores']].forEach(([k,l])=>chip(k,l)); chips.appendChild(Object.assign(document.createElement('span'),{className:'chipsep'}));
 Object.entries(G).forEach(([id,g])=>chip(id,g.n,g.col));
 // Filterleiste: mit der Maus ziehen bzw. Mausrad → seitlich scrollen (auf Touch wischt der Browser selbst)
 (()=>{let x0=0,s0=0,down=false,moved=false;
@@ -658,7 +675,7 @@ Object.entries(G).forEach(([id,g])=>chip(id,g.n,g.col));
   chips.addEventListener('click',e=>{if(moved){e.stopPropagation();e.preventDefault();moved=false;}},true);
   chips.addEventListener('wheel',e=>{if(chips.scrollWidth>chips.clientWidth&&Math.abs(e.deltaY)>Math.abs(e.deltaX)){chips.scrollLeft+=e.deltaY;e.preventDefault();}},{passive:false});
 })();
-const idsFor=k=>k==='all'?[]:(k==='ore'||k==='rock')?Object.keys(G).filter(i=>G[i].k===k):[k];
+const idsFor=k=>k==='all'?[]:(k==='ore'||k==='rock')?Object.keys(G).filter(i=>G[i].k===k&&!G[i].test):[k];
 function renderX(){
   const ids=hover?[String(hover)]:(filter==='ore'||filter==='rock')?[filter]:idsFor(filter), f=ids.length>0?S.rest/100:1;
   mainImg.style.opacity=f; // Rest wird transparenter, gewählte Gruppe liegt voll deckend darüber
@@ -669,22 +686,49 @@ function renderX(){
   if(typeof sheet==='function')sheet();
 }
 function setFilter(k,jump){filter=k;hover=0;renderX();
-  if(jump&&G[k]){const s=col.clientWidth/IMG_W;const y=col.getBoundingClientRect().top+scrollY+M.stats[k].dense*s-innerHeight/2;scrollTo({top:y,behavior:'smooth'});}}
+  if(jump&&G[k]&&M.stats[k]){const s=col.clientWidth/IMG_W;const y=col.getBoundingClientRect().top+scrollY+M.stats[k].dense*s-innerHeight/2;scrollTo({top:y,behavior:'smooth'});}}
 const infoEl=document.getElementById('info');
-function spark(g){
-  const W=92,H=260,cx=34,cw=W-cx-4,ys=y=>H-(y+64)/384*H, c=g.curve;
-  let pts=`${cx},${ys(-64)} `; for(let y=-64;y<=320;y+=2)pts+=`${cx+c[y+64]*cw},${ys(y)} `; pts+=`${cx},${ys(320)}`;
+// Verteilungsgraph über die ganze Welthöhe (Y −64 … 320) in gemessener Größe W × H; Meeresspiegel (Y 63) gestrichelt
+const SEA=63;
+function spark(g,W,H){
+  const cx=30, top=6, bot=H-6, ys=y=>bot-(y+64)/384*(bot-top), pw=W-cx-4;
+  const fill=g.col==='#3b3b3b'&&document.documentElement.dataset.theme==='dark'?'#888':g.col;
   const ticks=[-64,0,64,128,192,256,320].map(y=>`<text x="${cx-6}" y="${ys(y)+3}" text-anchor="end">${y}</text><line x1="${cx-3}" x2="${cx}" y1="${ys(y)}" y2="${ys(y)}" stroke="currentColor" opacity=".4"/>`).join('');
-  const fill=g.col==='#3b3b3b'&&S.theme==='dark'?'#888':g.col;
-  // markiert den Bereich, den die Säule zeigt (Y −64 … ~75)
-  return `<svg class="spark" viewBox="0 0 ${W} ${H}" style="color:var(--muted)"><rect x="${cx}" y="${ys(75)}" width="${cw}" height="${ys(-64)-ys(75)}" fill="currentColor" opacity=".08"/>${ticks}<line x1="${cx}" x2="${cx}" y1="0" y2="${H}" stroke="currentColor" opacity=".4"/><polygon points="${pts}" fill="${fill}"/></svg>`;
+  const poly=c=>{let p=`${cx},${ys(-64)} `;for(let y=-64;y<=320;y++)p+=`${(cx+c[y+64]*pw).toFixed(1)},${ys(y).toFixed(1)} `;return p+`${cx},${ys(320)}`;};
+  let body='';
+  if(g.curve2){ // zusätzlicher Anteil (Badlands-Gold, Emerald in Bergen): schraffiert, dahinter
+    body+=`<defs><pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="${fill}" opacity=".15"/><line x1="0" y1="0" x2="0" y2="5" stroke="${fill}" stroke-width="1.6" opacity=".75"/></pattern></defs><polygon points="${poly(g.curve2)}" fill="url(#hatch)"/>`;
+    let yt=-64; for(let y=320;y>=-64;y--)if(g.curve2[y+64]>.02){yt=y;break;}
+    body+=`<text class="sea" x="${W-4}" y="${Math.max(top+10,ys(yt)-4)}" text-anchor="end">${g.lab2}</text>`;}
+  body+=`<polygon points="${poly(g.curve)}" fill="${fill}"/><line x1="${cx}" x2="${cx}" y1="${top}" y2="${bot}" stroke="currentColor" opacity=".4"/>`;
+  const sy=ys(SEA);
+  body+=`<line x1="${cx}" x2="${W-4}" y1="${sy}" y2="${sy}" stroke="currentColor" stroke-dasharray="3 3" opacity=".8"/><text class="sea" x="${W-4}" y="${sy-4}" text-anchor="end">sea level</text>`;
+  return `<svg class="spark" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="color:var(--muted)">${ticks}${body}</svg>`;
 }
+// Desktop: Kartenhöhe fest = Platz für den längsten Text (gemessen bei aktueller Breite) → Graph immer gleich hoch
+let infoH=0, infoW=-1;
+function infoHeight(){
+  if(isM()){infoEl.style.height='';return;}
+  const w=infoEl.clientWidth; if(w===infoW&&infoH){infoEl.style.height=infoH+'px';return;} infoW=w;
+  const t=infoEl.cloneNode(false); t.style.cssText=`position:absolute;visibility:hidden;left:-9999px;top:0;width:${infoEl.offsetWidth}px;height:auto`; document.body.appendChild(t);
+  let mx=0; for(const id in G){const g=G[id]; t.innerHTML=`<div class="spk" style="min-height:0"></div>${infoText(g)}`; mx=Math.max(mx,t.offsetHeight);}
+  t.remove(); infoH=Math.max(300,mx); infoEl.style.height=infoH+'px';
+}
+const infoText=g=>`<div class="itx"><div class="kicker">${g.k==='ore'?'Ore':g.k==='rock'?'Rock':'Floor'}</div><h3>${g.n}</h3><dl><dt>Generates</dt><dd>Y ${g.range}</dd><dt>Most common</dt><dd>${g.peak}</dd></dl><div class="desc">${g.d}</div></div>`;
 function info(id){
-  if(!id){const sel=filter==='all'?Object.keys(G):idsFor(filter);
-    infoEl.innerHTML=`<div style="grid-column:1/-1"><div class="kicker">${filter==='all'?'Overview':filter==='ore'?'Ores':'Rocks'}</div><h3>${sel.length} groups</h3><p class="desc" style="font-size:14px">Select a column or pick a filter to see where each block generates in the world, not just in this chunk.</p></div>`;return;}
+  infoHeight();
+  if(!id){ // Overview / Rocks / Ores: Karte nur so hoch wie der Text (überschreibt die feste Höhe, mobil die 35vh)
+    const n=(filter==='all'?Object.keys(G):idsFor(filter)).filter(i=>!G[i].test).length;
+    const [kick,h,t]=filter==='all'?['Overview',`${n} groups`,'Select a column or pick a filter to see where each block generates in the world, not just in this chunk.']
+      :filter==='ore'?['Ores',`${n} types`,'Uncommon rock-type blocks used mainly for crafting weapons, tools and armor.']
+      :['Rocks',`${n} types`,'Common rocks and sediments.'];
+    infoEl.style.height='auto';
+    infoEl.innerHTML=`<div style="grid-column:1/-1"><div class="kicker">${kick}</div><h3>${h}</h3><p class="desc" style="font-size:14px;margin-top:0">${t}</p></div>`;return;}
   const g=G[id];
-  infoEl.innerHTML=`<div><div class="kicker">${g.k==='ore'?'Ore':g.k==='rock'?'Rock':'Floor'}</div><h3>${g.n}</h3><dl><dt>Generates</dt><dd>Y ${g.range}</dd><dt>Most common</dt><dd>${g.peak}</dd></dl></div>${spark(g)}<div class="desc">${g.d}</div><div class="src">Distribution across the whole world height · vanilla world generation, Java Edition. Shaded: range shown in the column.</div>`;
+  infoEl.innerHTML=`<div class="spk"></div>${infoText(g)}`;
+  const box=infoEl.querySelector('.spk'), r=box.getBoundingClientRect(); box.innerHTML=spark(g,Math.max(80,Math.round(r.width)),Math.max(140,Math.round(r.height)));
 }
+addEventListener('resize',()=>{infoW=-1;renderX();}); // Graph an neue Kartengröße anpassen
 const tip=document.getElementById('tip');
 col.addEventListener('mousemove',e=>{
   const r=mainImg.getBoundingClientRect(),s=IMG_W/r.width;
