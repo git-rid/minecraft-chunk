@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Minecraft Chunk Analysis</title>
+<title>16×16×384</title>
 <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="icon-512.png" sizes="512x512" type="image/png">
@@ -196,6 +196,13 @@ html.m .card{padding:6px 20px 10px;left:0;right:0}
 /* mobil: Fläche hinter dem Text verdeckt die Achsenzahlen (Schichtstreifen ganz links bleibt sichtbar), oben/unten weich auslaufend */
 html.m .card::before{content:"";position:absolute;z-index:-1;left:12px;right:0;top:-28px;bottom:-28px;background:linear-gradient(transparent,var(--bg) 28px,var(--bg) calc(100% - 28px),transparent);pointer-events:none}
 html.m #tw{left:12px;right:12px;width:auto;bottom:60px}
+
+/* ---------- Abschluss: Welt aus Chunks (Blender-Szene „Finale“, Bilder seq/fin + seq/finm, fin.js) ---------- */
+#finale{position:relative;height:520vh}
+.fstage{position:sticky;top:0;height:100vh;overflow:hidden}
+#fcv{position:absolute;inset:0;width:100%;height:100%}
+#finale .card{transition:opacity .3s ease}  /* zeitgesteuert ein/aus (wie die Stopps in Teil 2), nicht an den Scrollweg gekoppelt */
+html.m #finale .card{top:auto;bottom:6vh;transform:none}
 </style>
 </head>
 <body>
@@ -295,6 +302,23 @@ html.m #tw{left:12px;right:12px;width:auto;bottom:60px}
     <button class="kicker invFoot" id="invFoot"><span class="ft-d" data-t="chest.foot">press E or esc to close</span><span class="ft-m" data-t="chest.footM">tap here to close</span></button>
   </div>
 </section>
+
+<!-- ============ 8: Abschluss – Welt aus Chunks ============ -->
+<section id="finale">
+  <div class="fstage">
+    <canvas id="fcv"></canvas>
+    <div class="card" id="fcA">
+      <div class="kicker" data-t="fin.a.k"></div>
+      <h2 data-t="fin.a.h">1.8 blocks</h2>
+      <p data-t="fin.a.p">That’s Steve, the player. He stands 1.8 blocks tall, the chunk beneath him is 16 blocks wide and 384 blocks deep.</p>
+    </div>
+    <div class="card" id="fcB">
+      <div class="kicker" data-t="fin.b.k"></div>
+      <h2 data-t="fin.b.h">One of 14 trillion</h2>
+      <p data-t="fin.b.p">This view holds about 200 chunks. A Minecraft world reaches 30 million blocks from its center in every direction, room for roughly 14 trillion of them.</p>
+    </div>
+  </div>
+</section>
 <div class="mctip" id="mctip"></div>
 
 <div class="tip" id="tip"></div>
@@ -341,6 +365,7 @@ html.m #tw{left:12px;right:12px;width:auto;bottom:60px}
 <script src="idmap.js"></script>
 <script src="seq.js"></script>
 <script src="invtex.js"></script>
+<script src="fin.js"></script>
 <script>
 /* ================= Tweaks ================= */
 const DEF={theme:'auto',labelFont:'Monocraft',labelSize:0.8,swR:0,swO:0,build:200,intro:80,trans:80,stop:80,outro:30,gap:0,fadeLen:10,fit:'flush',scale:100,fade:10,s2:65,s2gap:40,xbg:'full',xbgOp:40,rest:35,xdur:400,layout:'auto',imgset:'auto',invScale:3,p1auto:'auto',p1dur:3,p1pre:40,drops:'quarter'};
@@ -467,7 +492,7 @@ function buildSegs(){
   seq.style.height=`calc(${TOTAL}vh + 100vh)`;
 }
 const cv=document.getElementById('cv'), ctx=cv.getContext('2d');
-const cards={}; document.querySelectorAll('.card').forEach(c=>cards[c.dataset.key]=c);
+const cards={}; document.querySelectorAll('#seq .card').forEach(c=>cards[c.dataset.key]=c);
 const hero=document.getElementById('hero'), hint=document.getElementById('hint');
 const layersEl=document.getElementById('layers'), layerLis=[...layersEl.children];
 // Y-Achse Teil 2: gleiche Ticks und Schichtbänder wie im Xray-Teil, Position pro Frame aus yaxis.js
@@ -908,6 +933,49 @@ addEventListener('resize',()=>{const was=document.documentElement.classList.cont
 // Tweaks-Felder initial setzen
 tw.querySelectorAll('[data-k]').forEach(el=>{el.value=S[el.dataset.k];const o=el.parentElement.querySelector('output');if(o)o.textContent=S[el.dataset.k];});
 buildSegs();resize();applyTweaks();
+</script>
+<script>
+/* ================= Abschluss: Welt aus Chunks =================
+   Bildfolge aus Blender (Szene „Finale“, CameraFinaleHalf): fin_build.py → seq/fin (Desktop) + seq/finm (mobil) + fin.js.
+   Scroll steuert den Frame. Frame 1 = Bildausschnitt wie am Ende von Teil 1 (Seitenecken der Chunk-Oberkante in Bildmitte). */
+(function(){
+  const F=window.FIN; const sec=document.getElementById('finale');
+  if(!F||!sec){if(sec)sec.style.display='none';return;}
+  const cv=document.getElementById('fcv'), ctx=cv.getContext('2d'), cA=document.getElementById('fcA'), cB=document.getElementById('fcB');
+  const N=F.n, AR=F.w/F.h;
+  const A0=.06, A1=.80;            // Anteil des Scrollwegs: Animation läuft von A0 bis A1, danach Standbild
+  const M=()=>document.documentElement.classList.contains('m'); // gleiches Layout wie der Rest der Seite
+  const src=f=>`seq/${M()?'finm':'fin'}/${String(f).padStart(4,'0')}.webp`;
+  const C={}, Q=[]; let busy=0, started=false, W=0, H=0, last=-1;
+  function pump(){while(busy<6&&Q.length){const [im,s]=Q.shift();busy++;im.src=s;}}
+  function want(s){if(C[s])return;const im=new Image();im.decoding='async';C[s]=im;
+    im.onload=()=>{im.ok=1;busy--;pump();if(Math.abs(cur-+s.slice(-9,-5))<6)draw(true);};im.onerror=()=>{busy--;pump();};Q.push([im,s]);pump();}
+  function load(){if(started)return;started=true;for(let f=1;f<=N;f++)want(src(f));}
+  function size(){const d=devicePixelRatio||1;W=sec.querySelector('.fstage').clientWidth;H=innerHeight;cv.width=Math.round(W*d);cv.height=Math.round(H*d);draw(true);}
+  let cur=1;
+  function prog(){const r=sec.getBoundingClientRect(), L=sec.offsetHeight-innerHeight;return Math.min(1,Math.max(0,-r.top/L));}
+  function rect(){ // Desktop: volle Höhe, rechts neben dem Text; mobil: volle Breite, vertikal mittig
+    if(M()){const w=W, h=w/AR; return [0,(H-h)/2,w,h];}
+    const h=H, w=h*AR, cardR=W*0.06+Math.min(380,W*0.30)+40; let x=(W-w)/2; if(x<cardR)x=Math.min(cardR,W-w); return [x,0,w,h];}
+  function draw(force){
+    const f=Math.round(cur); if(!force&&f===last)return;
+    let im=null; for(let g=f;g>=1;g--){const i=C[src(g)];if(i&&i.ok){im=i;break;}}
+    if(!im)return; last=f;
+    const d=devicePixelRatio||1; ctx.setTransform(d,0,0,d,0,0); ctx.clearRect(0,0,W,H);
+    const [x,y,w,h]=rect(); ctx.imageSmoothingQuality='high'; ctx.drawImage(im,x,y,w,h);
+  }
+  const FULL=F.full||N-30;       // ab diesem Frame ist das Bild voll (danach nur noch Standbild, END_HOLD 30 in Blender)
+  function update(){
+    const r=sec.getBoundingClientRect(); if(r.top<innerHeight*2.5&&r.bottom>-innerHeight)load();
+    if(r.top>innerHeight||r.bottom<0)return;
+    const p=prog(); cur=1+(FULL-1)*Math.min(1,Math.max(0,(p-A0)/(A1-A0))); draw(false); // Frames nach FULL sind Standbild → nicht mitscrollen
+    cA.style.opacity=p<.08?1:0;              // Steve-Text: am Anfang, blendet beim Weiterscrollen in 300 ms aus
+    cB.style.opacity=cur>=FULL?1:0;          // Welt-Text: sobald das Bild voll ist, blendet von selbst ganz ein
+  }
+  let tk=false; addEventListener('scroll',()=>{if(tk)return;tk=true;requestAnimationFrame(()=>{tk=false;update();});},{passive:true});
+  addEventListener('resize',()=>{size();update();});
+  size(); update();
+})();
 </script>
 </body>
 </html>
