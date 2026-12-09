@@ -109,12 +109,16 @@ html.editing .kicker:empty{display:block;min-height:1em;min-width:4em}
 /* ---------- Teil 4: Truhe / Inventar (Minecraft-Truhen-GUI nachgebaut; --u = 1 GUI-Pixel, per JS auf ganze Gerätepixel gerundet) ---------- */
 #chest{position:relative;padding:2vh 4vw 22vh;display:grid;justify-items:center}
 #chest>.chestStage,#chest>.invWrap{grid-area:1/1} /* Inventar liegt über der (offenen) Truhe, wie im Spiel */
-.chestStage{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;min-height:62vh}
+/* Truhe + Hinweis unten bündig im Stage (Abstand Hinweis → nächster Abschnitt = Abstand „press E“ → nächster Abschnitt); align-self:start → Truhe bleibt beim Öffnen stehen. min-height hält den Abstand oben wie vorher (62vh, zentriert) */
+.chestStage{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:20px;min-height:calc(31vh + 165px);align-self:start}
+html.m .chestStage{min-height:calc(31vh + 123px)}
+.chestStage{transition:opacity .25s ease}
+#chest.hideStage .chestStage{opacity:0} /* solange das Inventar offen ist: Truhe unsichtbar, taucht erst nach dem Scroll-Ausgleich wieder auf (sonst sieht man sie springen) */
 .chestBtn{background:none;border:0;padding:0;cursor:pointer;transition:transform .2s ease}
 #chest:not(.open) .chestBtn:hover{transform:translateY(-6px)}
 .chestBtn canvas{display:block}
 .invWrap{position:relative;z-index:2;align-self:start;display:none;opacity:0;transform:translateY(14px);transition:opacity .35s ease,transform .35s ease}
-.invFoot{display:block;margin:22px auto 0;background:none;border:0;cursor:pointer}
+.invFoot{display:block;margin:22px auto 0;padding:0;background:none;border:0;cursor:pointer;line-height:inherit}
 .invFoot .ft-m{display:none}
 html.m .invFoot .ft-d{display:none}
 html.m .invFoot .ft-m{display:inline}
@@ -291,7 +295,7 @@ html.m #finale .card{top:auto;bottom:6vh;transform:none}
 <section id="chest">
   <div class="chestStage">
     <button class="chestBtn" id="chestBtn" aria-label="Open the chest" aria-expanded="false"><canvas id="chestCv"></canvas></button> <!-- Blender-Render: chest/chest_open.webp (11 Frames Öffnen; Schließen = rückwärts) -->
-    <div class="kicker" data-t="chest.hint">CLICK TO OPEN</div>
+    <div class="kicker" id="chestHint" data-t="chest.hint">CLICK TO OPEN</div>
   </div>
   <div class="invWrap" id="invWrap">
     <div class="mcgui" id="mcgui"><canvas id="mcpanel" aria-hidden="true"></canvas>
@@ -909,15 +913,30 @@ async function openChest(){
   if(chestOpen)return; chestOpen=true; chestBtn.setAttribute('aria-expanded','true'); chestBtn.setAttribute('aria-label','Close the chest');
   const built=buildInv();
   playChest(CH.n-1,async()=>{ await built; if(!chestOpen)return; chestSec.classList.add('open');
-    requestAnimationFrame(()=>{chestSec.classList.add('shown'); scrollTo({top:document.getElementById('invWrap').getBoundingClientRect().top+scrollY-innerHeight*.08,behavior:'smooth'});});});
+    requestAnimationFrame(()=>{chestSec.classList.add('shown','hideStage'); scrollTo({top:document.getElementById('invWrap').getBoundingClientRect().top+scrollY-innerHeight*.08,behavior:'smooth'});});});
 }
 function closeChest(){
   if(!chestOpen)return; chestOpen=false; chestBtn.setAttribute('aria-expanded','false'); chestBtn.setAttribute('aria-label','Open the chest');
   hideTip(); pin(-1); chestSec.classList.remove('shown');
-  setTimeout(()=>{if(chestOpen)return; chestSec.classList.remove('open'); playChest(0);},350); // Inventar ausblenden, dann Deckel zu
+  setTimeout(()=>{if(chestOpen)return;
+    // Inventar ausblenden, dann Seite so verschieben, dass nichts springt (die Section wird viel kürzer):
+    // „press E“ sichtbar oder schon oben raus → „click to open“ landet genau dort (alles darunter bleibt stehen);
+    // sonst (mitten im Inventar geschlossen) → Truhe in der Bildschirmmitte. Danach Deckel zu.
+    const iw=document.getElementById('invWrap'), ft=document.getElementById('invFoot').getBoundingClientRect().top-new DOMMatrix(getComputedStyle(iw).transform).m42, atEnd=ft<innerHeight; // ohne den 14-px-Versatz der Ausblendung
+    chestSec.classList.remove('open');
+    let y;
+    if(atEnd) y=scrollY+document.getElementById('chestHint').getBoundingClientRect().top-ft;
+    else{const r=chestBtn.getBoundingClientRect(), m=24; // Truhe läge ganz im Bild (z. B. direkt nach dem Öffnen geschlossen) → Seite bleibt stehen, sonst Truhe mittig
+      y=(r.top>=m&&r.bottom<=innerHeight-m-40)?scrollY:scrollY+r.top+r.height/2-innerHeight/2;}
+    scrollTo({top:Math.max(0,y),behavior:'instant'});
+    chestSec.classList.remove('hideStage'); playChest(0);},350);
 }
+// Automatisch schließen, sobald „press E“ oben aus dem Bild gescrollt ist
+addEventListener('scroll',()=>{if(chestOpen&&chestSec.classList.contains('shown')&&document.getElementById('invFoot').getBoundingClientRect().bottom<0)closeChest();},{passive:true});
 chestBtn.addEventListener('click',()=>chestOpen?closeChest():openChest());
 document.getElementById('invFoot').addEventListener('click',closeChest);
+// Klick ins Leere (außerhalb des Inventars und anderer Bedienelemente) schließt die Truhe
+document.addEventListener('click',e=>{if(chestOpen&&chestSec.classList.contains('shown')&&!e.target.closest('#mcgui,#mcpin,#invFoot,#chestBtn,#tw,button,a,input,select,label,textarea,[contenteditable="true"]'))closeChest();});
 addEventListener('keydown',e=>{if(!chestOpen||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.target.isContentEditable)return;
   if(e.key==='Escape'||e.key==='e'||e.key==='E')closeChest();});
 // bei Tweaks / Größenänderung / Browser-Zoom neu zeichnen
